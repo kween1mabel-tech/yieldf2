@@ -186,63 +186,110 @@ export default function DashboardContent(props: DashboardContentProps) {
       {sidebarActiveTab === 'portfolio' && (
         <div className="max-w-4xl mx-auto flex flex-col gap-6" id="portfolio-stacked-view-pro">
           
-          {/* 1. Position Valuation Matrix Details (Your Asset Position) - FIRST */}
-          <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-5 md:p-7 select-none overflow-hidden" id="positions-table-dashboard">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 mb-5 gap-3">
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl tracking-tight">Your Asset Position</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Fractional currency custody evaluation with live yield valuations</p>
+          {/* Top Balance Cards & Actions */}
+          <div className="flex flex-col gap-4">
+            {/* Balances container - same line on mobile */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <div className="bg-white rounded-2xl shadow-sm py-8 px-5 sm:py-10 sm:px-8 select-none border border-slate-100 flex flex-col justify-center text-center sm:text-left transition-colors hover:border-slate-300">
+                <span className="text-[11px] sm:text-xs text-slate-400 font-medium mb-1.5 sm:mb-2 truncate">Total Balance</span>
+                <span className="text-3xl sm:text-5xl font-light font-sans text-slate-900 tracking-tight truncate">
+                  <span className="text-slate-300 mr-0.5 sm:mr-1 font-light">$</span>{currentPortfolioTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl shadow-sm py-8 px-5 sm:py-10 sm:px-8 select-none border border-slate-100 flex flex-col justify-center text-center sm:text-left transition-colors hover:border-slate-300">
+                <span className="text-[11px] sm:text-xs text-slate-400 font-medium mb-1.5 sm:mb-2 truncate">Withdrawable</span>
+                <span className="text-3xl sm:text-5xl font-light font-sans text-slate-900 tracking-tight truncate">
+                  <span className="text-slate-300 mr-0.5 sm:mr-1 font-light">$</span>{act.balances.buying_power.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
               </div>
             </div>
 
-            {/* Premium high-density layout instead of simple table rows with harsh dark lines */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Box 1 */}
-              <div className="bg-slate-50/60 hover:bg-slate-50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between">
-                <div>
-                  <span className="text-[9px] text-slate-450 uppercase font-bold tracking-wider block font-mono">Current Quantity Owned</span>
-                  <span className="text-xl sm:text-2xl font-black font-mono text-slate-900 tracking-tight mt-1.5 block">
-                    {portfolio.tsla_shares.toFixed(4)} <span className="text-xs text-slate-500 font-bold font-sans">SHARES</span>
-                  </span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-3 flex items-center gap-1.5 pt-2 border-t border-slate-100 font-medium">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  TSLA Fractional Equity Cleared
-                </div>
-              </div>
-
-              {/* Box 2 */}
-              <div className="bg-slate-50/60 hover:bg-slate-50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between">
-                <div>
-                  <span className="text-[9px] text-slate-450 uppercase font-bold tracking-wider block font-mono">Current Market Valuation</span>
-                  <span className="text-xl sm:text-2xl font-black font-mono text-slate-900 tracking-tight mt-1.5 block">
-                    ${currentTotalMarketValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-3 flex items-center gap-1.5 pt-2 border-t border-slate-100 font-medium font-mono">
-                  1 TSLA Share = ${tslaPrice.toFixed(2)} USD
-                </div>
-              </div>
-
-              {/* Box 3 */}
-              <div className="bg-emerald-50/30 hover:bg-emerald-50/50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between border border-emerald-500/10">
-                <div>
-                  <span className="text-[9px] text-emerald-700 uppercase font-bold tracking-wider block font-mono">Total Cumulative Yield</span>
-                  <span className={`text-xl sm:text-2xl font-black font-mono tracking-tight mt-1.5 block ${
-                    currentTotalReturn >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                  }`}>
-                    {currentTotalReturn >= 0 ? '+' : '-'}${Math.abs(currentTotalReturn).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="text-[10px] text-emerald-700 mt-3 flex items-center justify-between pt-2 border-t border-emerald-500/10 font-bold">
-                  <span>Growth ROI Rate</span>
-                  <span className="bg-emerald-100/70 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded font-mono text-[9.5px]">
-                    {currentTotalReturn >= 0 ? '+' : ''}{currentTotalReturnValuePercent.toFixed(2)}%
-                  </span>
-                </div>
-              </div>
+            {/* Action buttons - same line on mobile */}
+            <div className="flex gap-3 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarActiveTab('funding');
+                  setSidebarFlowType('DEPOSIT');
+                }}
+                className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-sm text-center"
+              >
+                Deposit
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarActiveTab('funding');
+                  setSidebarFlowType('WITHDRAWAL');
+                }}
+                className="flex-1 py-2.5 px-4 bg-[#A81C24] hover:bg-red-800 active:bg-red-900 text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-sm text-center"
+              >
+                Withdraw
+              </button>
             </div>
           </div>
+
+          {/* 1. Position Valuation Matrix Details (Your Asset Position) - FIRST */}
+          <details className="group bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] select-none overflow-hidden" id="positions-table-dashboard">
+            <summary className="p-5 md:p-7 flex items-center justify-between cursor-pointer list-none appearance-none font-sans [&::-webkit-details-marker]:hidden hover:bg-slate-50 transition-colors">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl tracking-tight">Positions</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Fractional currency custody evaluation with live yield valuations</p>
+              </div>
+              <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center group-open:-scale-y-100 transition-transform duration-300">
+                <ChevronDown className="w-4 h-4 text-slate-500" />
+              </div>
+            </summary>
+
+            <div className="p-5 md:p-7 pt-0 md:pt-0 border-t border-slate-50">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+                {/* Box 1 */}
+                <div className="bg-slate-50/60 hover:bg-slate-50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between">
+                  <div>
+                    <span className="text-[9px] text-slate-450 uppercase font-bold tracking-wider block font-mono">Current Quantity Owned</span>
+                    <span className="text-xl sm:text-2xl font-black font-mono text-slate-900 tracking-tight mt-1.5 block">
+                      {portfolio.tsla_shares.toFixed(4)} <span className="text-xs text-slate-500 font-bold font-sans">SHARES</span>
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-3 flex items-center gap-1.5 pt-2 border-t border-slate-100 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    TSLA Fractional Equity Cleared
+                  </div>
+                </div>
+
+                {/* Box 2 */}
+                <div className="bg-slate-50/60 hover:bg-slate-50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between">
+                  <div>
+                    <span className="text-[9px] text-slate-450 uppercase font-bold tracking-wider block font-mono">Current Market Valuation</span>
+                    <span className="text-xl sm:text-2xl font-black font-mono text-slate-900 tracking-tight mt-1.5 block">
+                      ${currentTotalMarketValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-3 flex items-center gap-1.5 pt-2 border-t border-slate-100 font-medium font-mono">
+                    1 TSLA Share = ${tslaPrice.toFixed(2)} USD
+                  </div>
+                </div>
+
+                {/* Box 3 */}
+                <div className="bg-emerald-50/30 hover:bg-emerald-50/50 transition-colors p-4.5 rounded-2xl flex flex-col justify-between border border-emerald-500/10">
+                  <div>
+                    <span className="text-[9px] text-emerald-700 uppercase font-bold tracking-wider block font-mono">Total Cumulative Yield</span>
+                    <span className={`text-xl sm:text-2xl font-black font-mono tracking-tight mt-1.5 block ${
+                      currentTotalReturn >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    }`}>
+                      {currentTotalReturn >= 0 ? '+' : '-'}${Math.abs(currentTotalReturn).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-emerald-700 mt-3 flex items-center justify-between pt-2 border-t border-emerald-500/10 font-bold">
+                    <span>Growth ROI Rate</span>
+                    <span className="bg-emerald-100/70 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded font-mono text-[9.5px]">
+                      {currentTotalReturn >= 0 ? '+' : ''}{currentTotalReturnValuePercent.toFixed(2)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
 
           {/* 2. Live NASDAQ TSLA Stock Chart Card - SECOND */}
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-5 md:p-7 select-none overflow-hidden">
@@ -272,91 +319,98 @@ export default function DashboardContent(props: DashboardContentProps) {
               <TradingViewWidget />
             </div>
           </div>          {/* 3. Buy & Sell Action Section (Order Desk) */}
-          <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] overflow-hidden" id="order-desk-sidebar">
-            <div className="grid grid-cols-2 text-center text-xs font-bold leading-none select-none font-sans">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveExecuteTab('BUY');
-                  setErrorMessage(null);
-                  setSuccessMessage(null);
-                }}
-                className={`py-4.5 tracking-wider cursor-pointer font-black border-b-2 transition-all ${
-                  activeExecuteTab === 'BUY' 
-                    ? 'border-emerald-600 text-emerald-700 bg-white font-black' 
-                    : 'border-transparent text-slate-400 hover:text-slate-800 bg-slate-50/45'
-                }`}
-              >
-                BUY SHARES
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveExecuteTab('SELL');
-                  setErrorMessage(null);
-                  setSuccessMessage(null);
-                }}
-                className={`py-4.5 tracking-wider cursor-pointer font-black border-b-2 transition-all ${
-                  activeExecuteTab === 'SELL' 
-                    ? 'border-emerald-600 text-emerald-700 bg-white font-black' 
-                    : 'border-transparent text-slate-400 hover:text-slate-800 bg-slate-50/45'
-                }`}
-              >
-                SELL SHARES
-              </button>
+          <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] border border-slate-100 overflow-hidden" id="order-desk-sidebar">
+            <div className="p-2 bg-slate-50 border-b border-slate-100 font-sans">
+              <div className="flex bg-slate-200/50 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveExecuteTab('BUY');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`flex-1 py-3 text-xs font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                    activeExecuteTab === 'BUY' 
+                      ? 'bg-white text-emerald-700 shadow-sm' 
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Buy TSLA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveExecuteTab('SELL');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`flex-1 py-3 text-xs font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                    activeExecuteTab === 'SELL' 
+                      ? 'bg-white text-[#A81C24] shadow-sm' 
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Sell TSLA
+                </button>
+              </div>
             </div>
 
             <div className="p-5 md:p-7 space-y-6 font-sans">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[9px] uppercase font-bold text-slate-450 font-mono tracking-wider mb-1.5">
-                    Settlement Parameters
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1">
+                  <label className="block text-[10px] uppercase font-bold text-slate-400 font-mono tracking-wider mb-2">
+                    Action Type
                   </label>
                   <select
                     value={orderType}
                     onChange={(e) => setOrderType(e.target.value)}
-                    className="w-full text-xs p-3 rounded-xl border border-slate-200/70 bg-white font-bold cursor-pointer focus:outline-none focus:border-emerald-600"
+                    className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-bold cursor-pointer focus:outline-none focus:border-slate-400 transition-colors"
                   >
-                    <option value="Market Order">Market Execution (T+1 Clearance)</option>
-                    <option value="Limit Order" disabled>Limit Orders (KYC required)</option>
+                    <option value="Market Order" className="font-sans">Market Order (T+1)</option>
+                    <option value="Limit Order" disabled className="font-sans">Limit Order (KYC Required)</option>
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[9px] uppercase font-bold text-slate-450 font-mono tracking-wider mb-1.5">
-                    Exchange Unit Type
+                <div className="flex-1">
+                  <label className="block text-[10px] uppercase font-bold text-slate-400 font-mono tracking-wider mb-2">
+                    Amount Type
                   </label>
                   <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setInvestMode('AMOUNT')}
                       className={`py-2 text-xs font-bold rounded-lg cursor-pointer transition-all ${
-                        investMode === 'AMOUNT' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                        investMode === 'AMOUNT' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      USD ($) Amount
+                      USD ($)
                     </button>
                     <button
                       type="button"
                       onClick={() => setInvestMode('SHARES')}
                       className={`py-2 text-xs font-bold rounded-lg cursor-pointer transition-all ${
-                        investMode === 'SHARES' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                        investMode === 'SHARES' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      Shares Volume
+                      Shares
                     </button>
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[9px] uppercase font-bold text-slate-455 font-mono tracking-wider mb-1.5">
-                  {investMode === 'AMOUNT' ? 'Value to Transaction ($)' : 'Shares Volume Qty'}
-                </label>
-                <div className="relative">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[10px] uppercase font-bold text-slate-400 font-mono tracking-wider">
+                    {investMode === 'AMOUNT' ? 'Notional Value' : 'Share Quantity'}
+                  </label>
+                  <span className="text-[10px] font-mono text-slate-500 font-medium">
+                    Avail: <strong className="text-slate-900">${act.balances.buying_power.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                  </span>
+                </div>
+                
+                <div className="relative group">
                   {investMode === 'AMOUNT' && (
-                    <span className="absolute left-3 top-1.5 text-xl font-bold font-mono text-slate-400 select-none">$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-bold font-mono text-slate-400 select-none transition-colors group-focus-within:text-slate-900">$</span>
                   )}
                   <input 
                     type="number" 
@@ -364,40 +418,40 @@ export default function DashboardContent(props: DashboardContentProps) {
                     min="1"
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    className={`w-full font-mono font-black border-b border-slate-200 focus:outline-none focus:border-emerald-500 py-1 text-xl ${
-                      investMode === 'AMOUNT' ? 'pl-7' : ''
+                    className={`w-full font-mono font-black border-2 border-slate-100 bg-slate-50/50 rounded-2xl focus:bg-white focus:outline-none py-4 text-3xl transition-colors ${
+                      activeExecuteTab === 'BUY' ? 'focus:border-emerald-500' : 'focus:border-[#A81C24]'
+                    } ${
+                      investMode === 'AMOUNT' ? 'pl-11' : 'pl-5'
                     }`}
                     placeholder="0.00"
                   />
                 </div>
 
-                <span className="text-[10px] text-slate-450 block mt-1.5 font-medium select-none">
+                <div className="text-[11px] text-slate-500 mt-3 font-medium select-none flex items-center justify-between px-1">
                   {investMode === 'AMOUNT' ? (
-                    <>Estimated shares quantity: <strong className="font-mono text-slate-700">{estimatedSharesText} Shares</strong></>
+                    <>Est. Shares: <strong className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded">{estimatedSharesText}</strong></>
                   ) : (
-                    <>Estimated USD capital charge: <strong className="font-mono text-slate-700">{estimatedCostText}</strong></>
+                    <>Est. Value: <strong className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded">{estimatedCostText}</strong></>
                   )}
-                </span>
+                </div>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="text-left text-xs text-slate-500 select-none font-medium">
-                  Settled Cash Balance: <strong className="font-mono text-slate-900">${act.balances.buying_power.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
-                </div>
-
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={() => {
                     const parsed = parseFloat(inputValue);
                     if (isNaN(parsed) || parsed <= 0) {
-                      setErrorMessage("Execution Blocked: Please input a positive non-empty numerical trading weight value.");
+                      setErrorMessage("Error: Please enter a valid positive amount.");
                       return;
                     }
                     setReviewOrderModal(true);
                   }}
-                  className="w-full sm:w-auto px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                  className={`w-full py-4 text-white font-black text-sm uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm ${
+                    activeExecuteTab === 'BUY' ? 'bg-emerald-600 hover:bg-emerald-700 hover:shadow-emerald-500/20 shadow-lg' : 'bg-[#A81C24] hover:bg-red-800 hover:shadow-red-900/20 shadow-lg'
+                  }`}
                 >
-                  <span>Execute Review Order</span>
+                  <span>Review {activeExecuteTab === 'BUY' ? 'Buy' : 'Sell'} Order</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -416,7 +470,7 @@ export default function DashboardContent(props: DashboardContentProps) {
                 onClick={() => {
                   simulateBusinessDayPassage();
                   refreshState();
-                  setSuccessMessage("Overnight clearing session processed. Settled ledger and resolved all holds successfully.");
+                  setSuccessMessage("Overnight settlement completed.");
                 }}
                 className="text-[9px] text-slate-600 hover:text-slate-950 border border-slate-250 bg-slate-50/60 hover:bg-slate-100 rounded-lg px-3 py-1.5 flex items-center gap-1 self-start sm:self-auto cursor-pointer transition-all font-extrabold select-none uppercase tracking-wider"
                 title="Run overnight settlement clearance and resolve pending trade positions"
@@ -491,7 +545,7 @@ export default function DashboardContent(props: DashboardContentProps) {
         <div className="max-w-3xl mx-auto space-y-6">
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 md:p-8 space-y-6">
             <div className="border-b border-slate-100 pb-4 select-none font-sans">
-              <h3 className="font-extrabold text-slate-900 text-lg">Secure Wallet Connector</h3>
+              <h3 className="font-extrabold text-slate-900 text-lg">Wallets</h3>
               <p className="text-xs text-slate-500 mt-1">
                 Link and authenticate your external cryptocurrency custody addresses securely within YieldMax FX dynamic custody DB registries.
               </p>
@@ -528,54 +582,54 @@ export default function DashboardContent(props: DashboardContentProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">
-                    Wallet Label / Nickname
+                    Nickname
                   </label>
                   <input
                     type="text"
                     name="walletNickname"
                     required
                     maxLength={30}
-                    placeholder="e.g. Ledger Cold Pro, Trezor Node"
+                    placeholder="e.g. Ledger"
                     className="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-55 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 transition-all"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">
-                    Crypto Network / Asset
+                    Network
                   </label>
                   <select
                     name="walletCoin"
                     className="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-55 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-emerald-500 transition-all"
                   >
-                    <option value="BTC">Bitcoin (BTC Mainnet)</option>
-                    <option value="ETH">Ethereum (ERC-20)</option>
-                    <option value="USDT">Tether (USDT-TRC20)</option>
-                    <option value="USDC">USD Coin (USDC-ERC20)</option>
-                    <option value="SOL">Solana (SOL Net)</option>
-                    <option value="LTC">Litecoin (LTC Chain)</option>
+                    <option value="BTC">Bitcoin</option>
+                    <option value="ETH">Ethereum</option>
+                    <option value="USDT">Tether</option>
+                    <option value="USDC">USDC</option>
+                    <option value="SOL">Solana</option>
+                    <option value="LTC">Litecoin</option>
                   </select>
                 </div>
               </div>
 
               <div className="space-y-1">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">
-                  Public Destination Wallet Address
+                  Wallet Address
                 </label>
                 <input
                   type="text"
                   name="walletAddress"
                   required
-                  placeholder="Insert exact hexadecimal base58 alphanumeric cryptographic signature..."
+                  placeholder="Enter address..."
                   className="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-55 rounded-xl text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 transition-all"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+                className="w-full py-3.5 bg-[#A81C24] hover:bg-red-800 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
               >
-                <span>Instantiate & Save Wallet Credentials</span>
+                <span>Save Wallet</span>
               </button>
             </form>
           </div>
@@ -643,7 +697,7 @@ export default function DashboardContent(props: DashboardContentProps) {
       {sidebarActiveTab === 'funding' && (
         <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 md:p-8 space-y-6">
           <div className="border-b border-slate-100 pb-4 mb-4 select-none font-sans">
-            <h3 className="font-extrabold text-slate-900 text-lg">Liquidity & Funding Rails</h3>
+            <h3 className="font-extrabold text-slate-900 text-lg">Funding</h3>
             <p className="text-xs text-slate-450">Deposit or withdraw USD cash buying power balances inside your YieldMax FX secure wallet</p>
           </div>
 
@@ -654,7 +708,7 @@ export default function DashboardContent(props: DashboardContentProps) {
                 type="button"
                 onClick={() => setSidebarFlowType('DEPOSIT')}
                 className={`py-2 rounded-lg text-xs font-extrabold text-center transition-all cursor-pointer ${
-                  sidebarFlowType === 'DEPOSIT' ? 'bg-[#111827] text-white shadow-xs' : 'text-slate-550 hover:text-slate-800'
+                  sidebarFlowType === 'DEPOSIT' ? 'bg-[#A81C24] text-white shadow-xs' : 'text-slate-550 hover:text-slate-800'
                 }`}
               >
                 Deposit Liquid Capital
@@ -663,7 +717,7 @@ export default function DashboardContent(props: DashboardContentProps) {
                 type="button"
                 onClick={() => setSidebarFlowType('WITHDRAWAL')}
                 className={`py-2 rounded-lg text-xs font-extrabold text-center transition-all cursor-pointer ${
-                  sidebarFlowType === 'WITHDRAWAL' ? 'bg-[#111827] text-white shadow-xs' : 'text-slate-550 hover:text-slate-800'
+                  sidebarFlowType === 'WITHDRAWAL' ? 'bg-[#A81C24] text-white shadow-xs' : 'text-slate-550 hover:text-slate-800'
                 }`}
               >
                 Withdrawal Settlement Cash
@@ -941,15 +995,17 @@ export default function DashboardContent(props: DashboardContentProps) {
 
                         <div className="p-3 bg-white border border-slate-200 rounded-lg overflow-hidden text-ellipsis">
                           <span className="text-[10px] text-slate-400 block font-bold mb-1">Target Address Registry Link:</span>
-                          {cryptoSettings[selectedCoin] ? (
+                          {savedWallets?.find(w => w.coin.toUpperCase() === selectedCoin.toUpperCase()) ? (
                             <div className="flex items-center gap-1">
                               <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-                              <strong className="font-mono text-[10px] break-all">{cryptoSettings[selectedCoin]}</strong>
+                              <strong className="font-mono text-[10px] break-all">
+                                {savedWallets.find(w => w.coin.toUpperCase() === selectedCoin.toUpperCase())?.address}
+                              </strong>
                             </div>
                           ) : (
                             <div className="flex items-center gap-1.5 text-rose-700">
                               <ShieldAlert className="h-4 w-4 shrink-0" />
-                              <span className="font-medium text-[10.5px]">No save address linked for {selectedCoin}. Link address in Settings first.</span>
+                              <span className="font-medium text-[10.5px]">No active address linked for {selectedCoin}. Link address in Wallet Manager first.</span>
                             </div>
                           )}
                         </div>
@@ -958,7 +1014,7 @@ export default function DashboardContent(props: DashboardContentProps) {
 
                     <button
                       type="button"
-                      disabled={!cryptoSettings[selectedCoin]}
+                      disabled={!savedWallets?.find(w => w.coin.toUpperCase() === selectedCoin.toUpperCase())}
                       onClick={() => handleCryptoWithdrawal(sidebarFundingAmt)}
                       className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 font-extrabold text-white text-xs uppercase tracking-widest rounded-xl transition-colors cursor-pointer"
                     >
@@ -1092,7 +1148,7 @@ export default function DashboardContent(props: DashboardContentProps) {
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Inquire about settlement schedules, balances holds..."
+              placeholder="Type your message..."
               className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
             />
             <button
@@ -1112,7 +1168,7 @@ export default function DashboardContent(props: DashboardContentProps) {
           {/* SEC Direct profiling metadata */}
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 space-y-4">
             <div className="border-b border-slate-100 pb-3 mb-4 font-sans">
-              <h3 className="font-extrabold text-slate-900 text-sm">Security & Clearing Profile</h3>
+              <h3 className="font-extrabold text-slate-900 text-sm">Security Profile</h3>
               <p className="text-xs text-slate-450">Custodian configuration logs & standing credentials</p>
             </div>
 
@@ -1131,7 +1187,7 @@ export default function DashboardContent(props: DashboardContentProps) {
           {/* Compliance change toggle */}
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 space-y-3">
             <div className="font-sans">
-              <h3 className="font-extrabold text-slate-900 text-sm">Regulatory Compliance overrides</h3>
+              <h3 className="font-extrabold text-slate-900 text-sm">Compliance</h3>
               <p className="text-xs text-slate-455">Force regulatory clearances flags changes to verify warning banners & trading limits hooks:</p>
             </div>
 
@@ -1158,7 +1214,7 @@ export default function DashboardContent(props: DashboardContentProps) {
           {/* Secure sandbox plaid link and reset database */}
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 space-y-4 font-sans">
             <div>
-              <h3 className="font-extrabold text-slate-900 text-sm">Plaid Sandboxes Links Exchange</h3>
+              <h3 className="font-extrabold text-slate-900 text-sm">Plaid Links</h3>
               <p className="text-xs text-slate-455">Establish secure connections to mock bank credentials for deposits tests</p>
             </div>
 
@@ -1198,111 +1254,32 @@ export default function DashboardContent(props: DashboardContentProps) {
             </div>
           </div>
 
-          {/* Crypto settings configuration parameters */}
-          <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 space-y-4">
-            <div className="font-sans border-b border-slate-100 pb-2">
-              <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider text-[11px] font-mono flex items-center gap-1">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Crypto Settlement Payout Target Addresses</span>
-              </h3>
-              <p className="text-xs text-slate-450 mt-1">Designate target payout address registers for withdrawals sweeps</p>
-            </div>
-
-            <div className="space-y-3 pt-1 text-xs font-mono">
-              {Object.keys(COIN_RATES).map((coin) => (
-                <div key={coin} className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-450 uppercase flex justify-between leading-none font-sans">
-                    <span>{coin} Network Address</span>
-                    {cryptoSettings[coin] ? (
-                      <span className="text-emerald-600 font-bold">Connected Active</span>
-                    ) : (
-                      <span className="text-amber-500 font-bold">Unassigned Empty</span>
-                    )}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={`Insert your personal target ${coin} wallet keys link...`}
-                    value={tempCryptoSettings[coin] || ""}
-                    onChange={(e) => setTempCryptoSettings({...tempCryptoSettings, [coin]: e.target.value})}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:bg-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={handleSaveCryptoWithdrawalAddresses}
-                className="w-full py-2.5 bg-slate-900 hover:bg-black text-[#FFFFFF] font-sans font-bold text-[11.5px] uppercase tracking-widest rounded-xl transition-all cursor-pointer"
-              >
-                Lock Cryptocurrency Target Credentials
-              </button>
-            </div>
-          </div>
-
           {/* Wire Beneficiary setup parameters */}
           <div className="bg-white rounded-3xl shadow-[0_10px_40px_-5px_rgba(0,0,0,0.03)] p-6 space-y-4">
             <div className="font-sans border-b border-slate-100 pb-2">
               <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider text-[11px] font-mono flex items-center gap-1">
                 <Sliders className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Outbound Bank Wire Beneficiary Settings</span>
+                <span>Connected Wallets</span>
               </h3>
-              <p className="text-xs text-slate-450 mt-1">Register legal beneficiary routing details for swift wires</p>
+              <p className="text-xs text-slate-450 mt-1">View your registered crypto custody wallets</p>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <span className="text-[9.5px] font-bold text-slate-455 uppercase block">Beneficiary Institution Name</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Citibank Prime Service"
-                    value={tempWireSettings.bankName || ""}
-                    onChange={(e) => setTempWireSettings({...tempWireSettings, bankName: e.target.value})}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:bg-white focus:border-emerald-500 focus:outline-none"
-                  />
+              {savedWallets && savedWallets.length > 0 ? (
+                savedWallets.map((wal: any) => (
+                  <div key={wal.id} className="border border-slate-100 rounded-xl p-3 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-slate-900">{wal.nickname}</span>
+                      <p className="text-slate-500 font-mono text-[10px] mt-0.5">{wal.address}</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-md">{wal.coin}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 font-medium">
+                  No wallets connected. Add a wallet in the Wallet tab.
                 </div>
-                <div className="space-y-1">
-                  <span className="text-[9.5px] font-bold text-slate-455 uppercase block">Beneficiary Legal Fullname</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. James Ronald Doe"
-                    value={tempWireSettings.beneficiaryName || ""}
-                    onChange={(e) => setTempWireSettings({...tempWireSettings, beneficiaryName: e.target.value})}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:bg-white focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <span className="text-[9.5px] font-bold text-slate-455 uppercase block font-mono">ABA / Routing Transit Key</span>
-                  <input
-                    type="text"
-                    placeholder="9-digit digit key"
-                    value={tempWireSettings.routingNumber || ""}
-                    onChange={(e) => setTempWireSettings({...tempWireSettings, routingNumber: e.target.value})}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:bg-white focus:border-emerald-500 focus:outline-none font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[9.5px] font-bold text-slate-455 uppercase block font-mono">Secured Bank Account #</span>
-                  <input
-                    type="password"
-                    placeholder="Account number"
-                    value={tempWireSettings.accountNumber || ""}
-                    onChange={(e) => setTempWireSettings({...tempWireSettings, accountNumber: e.target.value})}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg focus:bg-white focus:border-emerald-500 focus:outline-none font-mono"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveWireSettings}
-                className="w-full py-2.5 bg-slate-900 hover:bg-black text-[#FFFFFF] font-sans font-bold text-[11.5px] uppercase tracking-widest rounded-xl transition-all cursor-pointer"
-              >
-                Register Beneficiary Wire Credentials Link
-              </button>
+              )}
             </div>
           </div>
 

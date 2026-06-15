@@ -38,10 +38,12 @@ import {
   Send
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Transaction } from './types';
 import TradingViewWidget from './components/TradingViewWidget';
 import DashboardSidebar from './components/DashboardSidebar';
 import DashboardContent from './components/DashboardContent';
+import { signInWithGoogle } from './utils/firebase';
 import { 
   getDb, 
   saveDb, 
@@ -56,6 +58,8 @@ import {
   SandboxDb 
 } from './utils/mockDb';
 export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [dbState, setDbState] = useState<SandboxDb | null>(null);
   
   // Dashboard Live TSLA Ticker state (initiates subtle price ticks to look live)
@@ -100,7 +104,7 @@ export default function App() {
   const [supportOpen, setSupportOpen] = useState<boolean>(false);
 
   // Unified Control Sidebar States
-  const [sidebarActiveTab, setSidebarActiveTab] = useState<'portfolio' | 'funding' | 'wallet' | 'chat' | 'plaid' | 'settings'>('portfolio');
+  const [sidebarActiveTab, _setSidebarActiveTab] = useState<'portfolio' | 'funding' | 'wallet' | 'chat' | 'plaid' | 'settings'>('portfolio');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [sidebarFundingAmt, setSidebarFundingAmt] = useState<string>('500.00');
   const [sidebarFlowType, setSidebarFlowType] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
@@ -186,10 +190,79 @@ export default function App() {
   const [devConfigOpen, setDevConfigOpen] = useState<boolean>(false);
 
   // Landing Page & Onboarding Flow routing states
-  const [currentPage, setCurrentPage] = useState<'landing' | 'onboarding' | 'dashboard' | 'login'>(() => {
-    return localStorage.getItem('apex_logged_in') === 'true' ? 'dashboard' : 'landing';
+  const [currentPage, _setCurrentPage] = useState<'landing' | 'onboarding' | 'dashboard' | 'login'>(() => {
+    const isLg = localStorage.getItem('apex_logged_in') === 'true';
+    const loc = window.location.pathname;
+    if (loc.startsWith('/dashboard')) return 'dashboard';
+    if (loc === '/login') return 'login';
+    if (loc === '/onboarding') return 'onboarding';
+    return isLg ? 'dashboard' : 'landing';
   });
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => localStorage.getItem('apex_logged_in') === 'true');
+
+  const setCurrentPage = (val: 'landing' | 'onboarding' | 'dashboard' | 'login') => {
+    _setCurrentPage(val);
+    if (val === 'landing') navigate('/landing');
+    else if (val === 'onboarding') navigate('/onboarding');
+    else if (val === 'login') navigate('/login');
+    else if (val === 'dashboard') {
+      const sub = sidebarActiveTab === 'portfolio' ? '' : `/${sidebarActiveTab}`;
+      navigate(`/dashboard${sub}`);
+    }
+  };
+
+  const setSidebarActiveTab = (val: 'portfolio' | 'funding' | 'wallet' | 'chat' | 'plaid' | 'settings') => {
+    _setSidebarActiveTab(val);
+    if (currentPage === 'dashboard') {
+      const sub = val === 'portfolio' ? '' : `/${val}`;
+      navigate(`/dashboard${sub}`);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('apex_logged_in');
+    setIsLoggedIn(false);
+    _setCurrentPage('landing');
+    navigate('/landing');
+  };
+
+  // Synchronize routing pathname with states and implement Auth guards
+  useEffect(() => {
+    const isLg = localStorage.getItem('apex_logged_in') === 'true';
+    const path = location.pathname;
+
+    if (path === '/google-auth') return;
+
+    if (path.startsWith('/dashboard') && !isLg) {
+      navigate('/login', { replace: true });
+      return;
+    }
+
+    if ((path === '/login' || path === '/onboarding' || path === '/landing' || path === '/') && isLg) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    if (path === '/' || path === '/landing') {
+      if (currentPage !== 'landing') _setCurrentPage('landing');
+    } else if (path === '/login') {
+      if (currentPage !== 'login') _setCurrentPage('login');
+    } else if (path === '/onboarding') {
+      if (currentPage !== 'onboarding') _setCurrentPage('onboarding');
+    } else if (path.startsWith('/dashboard')) {
+      if (currentPage !== 'dashboard') _setCurrentPage('dashboard');
+
+      const parts = path.split('/');
+      const sub = parts[2];
+      const validTabs = ['portfolio', 'funding', 'wallet', 'chat', 'plaid', 'settings'];
+      if (sub && validTabs.includes(sub)) {
+        _setSidebarActiveTab(sub as any);
+      } else {
+        _setSidebarActiveTab('portfolio');
+      }
+    }
+  }, [location.pathname, navigate]);
+
   const [dbSidebarTab, setDbSidebarTab] = useState<'portfolio' | 'funding' | 'settings' | 'support'>('portfolio');
 
   // Login Form States
@@ -701,9 +774,10 @@ export default function App() {
       return;
     }
 
-    const savedAddr = cryptoSettings[selectedCoin];
+    const connectedWallet = dbState.wallets.find(w => w.coin.toUpperCase() === selectedCoin.toUpperCase());
+    const savedAddr = connectedWallet ? connectedWallet.address : undefined;
     if (!savedAddr || savedAddr.trim() === "") {
-      setErrorMessage(`Setup Required: Withdrawal rejected. You do not have an address registered for ${selectedCoin} in settings.`);
+      setErrorMessage(`Setup Required: Withdrawal rejected. Please link an active wallet address in your Wallet Manager for ${selectedCoin}.`);
       return;
     }
 
@@ -996,7 +1070,7 @@ export default function App() {
           </AnimatePresence>
 
           {/* Component 1: Global Navigation Header with 3D tactile Menu triggers */}
-          <header className="sticky top-0 z-40 bg-[#0f172a] text-white px-4 md:px-8 py-4 flex items-center justify-between shadow-sm select-none">
+          <header className="sticky top-0 z-40 bg-[#A81C24] text-white px-4 md:px-8 py-4 flex items-center justify-between shadow-sm select-none">
             <div className="flex items-center gap-3">
               <button 
                 type="button"
@@ -1009,20 +1083,15 @@ export default function App() {
               
               {/* Left Hand: Corporate logo */}
               <div className="flex items-center gap-3 select-none">
-                <div className="h-9 w-9 rounded-xl bg-slate-950 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0 select-none relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/20 to-transparent" />
-                  <svg className="h-5.5 w-5.5 text-emerald-400 relative z-10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M16 3L28 10V22L16 29L4 22V10L16 3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M16 8V24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                    <path d="M11 13H21" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                    <path d="M8 18H24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  </svg>
+                <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#A81C24] to-red-900 border border-red-500/40 flex items-center justify-center shadow-inner shrink-0 select-none relative overflow-hidden">
+                  <div className="absolute inset-0 bg-black/10" />
+                  <span className="font-serif italic font-black text-white text-xl relative z-10 drop-shadow-md pr-0.5">Y</span>
                 </div>
                 <div className="hidden sm:block">
                   <span className="font-sans font-black text-sm tracking-tight block uppercase text-white">
-                    YieldMax <span className="text-emerald-400 font-light font-sans">FX</span>
+                    YieldMax <span className="text-red-300 font-light font-sans">FX</span>
                   </span>
-                  <span className="text-[9px] font-mono tracking-widest text-emerald-400 opacity-90 font-medium uppercase mt-0.5 block">
+                  <span className="text-[9px] font-mono tracking-widest text-red-200 opacity-90 font-medium uppercase mt-0.5 block">
                     High-Yield Stocks & FX
                   </span>
                 </div>
@@ -1594,20 +1663,15 @@ export default function App() {
             </button>
             
             <div className="flex items-center gap-2 select-none">
-              <div className="h-7 w-7 rounded-lg bg-slate-950 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0 relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/15 to-transparent" />
-                <svg className="h-4.5 w-4.5 text-emerald-500 relative z-10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M16 3L28 10V22L16 29L4 22V10L16 3Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M16 8V24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <path d="M11 13H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <path d="M8 18H24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                </svg>
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-[#A81C24] to-red-900 border border-red-500/40 flex items-center justify-center shadow-inner shrink-0 relative overflow-hidden">
+                <div className="absolute inset-0 bg-black/10" />
+                <span className="font-serif italic font-black text-white text-sm relative z-10 drop-shadow-md pr-0.5">Y</span>
               </div>
               <div className="text-left font-sans font-black text-xs tracking-tight uppercase text-slate-900">
-                YieldMax <span className="text-emerald-600 font-light font-sans font-black">FX</span>
+                YieldMax <span className="text-[#A81C24] font-light font-sans font-black">FX</span>
               </div>
             </div>
-
+            
             <span className="text-[10px] uppercase font-bold text-slate-400 font-mono tracking-widest bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full select-none">
               STEP {onboardingStep} OF 3
             </span>
@@ -1624,7 +1688,7 @@ export default function App() {
                 {onboardingStep === 1 && (
                   <>
                     <h2 className="text-xl font-black text-slate-900 tracking-tight leading-none mt-1 uppercase font-sans">
-                      Create your trading profile
+                      Create Profile
                     </h2>
                     <p className="text-xs text-slate-500 font-light mt-1.5 leading-normal">
                       Enter your primary details to initialize your introduce-brokerage node.
@@ -1635,7 +1699,7 @@ export default function App() {
                 {onboardingStep === 2 && (
                   <>
                     <h2 className="text-xl font-black text-slate-900 tracking-tight leading-none mt-1 uppercase font-sans">
-                      Verify your identity
+                      Verify Identity
                     </h2>
                     <p className="text-xs text-slate-500 font-light mt-1.5 leading-normal">
                       Federal regulations require secure identity checks to prevent fraud and cross-border unauthorized market activity.
@@ -1646,7 +1710,7 @@ export default function App() {
                 {onboardingStep === 3 && (
                   <>
                     <h2 className="text-xl font-black text-slate-900 tracking-tight leading-none mt-1 uppercase font-sans">
-                      Link your bank account
+                      Link Bank
                     </h2>
                     <p className="text-xs text-slate-500 font-light mt-1.5 leading-normal">
                       Connect your financial institution to process seamless deposits and immediate TSLA trading power.
@@ -1728,7 +1792,7 @@ export default function App() {
                         type="submit"
                         className="w-full py-3.5 bg-black hover:bg-slate-900 text-white font-black rounded-full text-xs uppercase tracking-widest transition-colors shadow-md text-center active:scale-95 cursor-pointer font-sans"
                       >
-                        Continue to Verification
+                        Continue
                       </button>
                     </div>
 
@@ -1807,7 +1871,7 @@ export default function App() {
                         type="submit"
                         className="flex-1 py-3.5 bg-black hover:bg-slate-900 text-white font-black rounded-full text-xs uppercase tracking-widest transition-colors shadow-md text-center active:scale-95 cursor-pointer font-sans"
                       >
-                        Submit &amp; Link Bank
+                        Next
                       </button>
                     </div>
                   </form>
@@ -1834,8 +1898,8 @@ export default function App() {
                         <div className="flex items-center gap-3">
                           <span className="text-2xl group-hover:scale-110 transition-transform">🏦</span>
                           <div className="text-left">
-                            <span className="block font-black text-xs text-slate-800 uppercase tracking-widest font-sans">🏦 Link Instantly via Plaid</span>
-                            <span className="text-[9px] text-slate-400 font-mono">Connect OAuth sandbox securely</span>
+                            <span className="block font-black text-xs text-slate-800 uppercase tracking-widest font-sans">Link with Plaid</span>
+                            <span className="text-[9px] text-slate-400 font-mono">Connect securely</span>
                           </div>
                         </div>
                         <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
@@ -1853,7 +1917,7 @@ export default function App() {
                         }}
                         className="text-[#2563EB] hover:text-blue-800 text-[11px] font-bold underline cursor-pointer"
                       >
-                        Manually add routing &amp; account numbers ➔
+                        Manual Setup ➔
                       </button>
                     </div>
 
@@ -1923,17 +1987,12 @@ export default function App() {
               <span>Back to Landing</span>
             </button>
             <div className="flex items-center gap-2 select-none">
-              <div className="h-7 w-7 rounded-lg bg-slate-950 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0 relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/15 to-transparent" />
-                <svg className="h-4.5 w-4.5 text-emerald-500 relative z-10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M16 3L28 10V22L16 29L4 22V10L16 3Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M16 8V24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <path d="M11 13H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <path d="M8 18H24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                </svg>
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-[#A81C24] to-red-900 border border-red-500/40 flex items-center justify-center shadow-inner shrink-0 relative overflow-hidden">
+                <div className="absolute inset-0 bg-black/10" />
+                <span className="font-serif italic font-black text-white text-sm relative z-10 drop-shadow-md pr-0.5">Y</span>
               </div>
               <div className="text-left font-sans font-black text-xs tracking-tight uppercase text-slate-900">
-                YieldMax <span className="text-emerald-600 font-light font-sans font-black">FX</span>
+                YieldMax <span className="text-[#A81C24] font-light font-sans font-black">FX</span>
               </div>
             </div>
             <button
@@ -1961,335 +2020,213 @@ export default function App() {
               </div>
             )}
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              setLoginIsLoading(true);
-              setLoginErrorMessage(null);
-
-              setTimeout(() => {
-                const normEmail = loginEmail.trim().toLowerCase();
-                const normPass = loginPassword.trim();
-
-                const onboardedEmail = localStorage.getItem('apex_onboarded_email')?.trim().toLowerCase();
-                const onboardedPass = localStorage.getItem('apex_onboarded_password')?.trim();
-
-                if (!normEmail || !normPass) {
-                  setLoginErrorMessage("All fields are strictly required.");
-                  setLoginIsLoading(false);
-                  return;
-                }
-
-                const isDemoUser = (normEmail === 'demo@example.com' || normEmail === 'tsla@operator.com') && normPass === 'password123';
-                const isOnboardedUser = onboardedEmail && normEmail === onboardedEmail && normPass === onboardedPass;
-
-                if (isDemoUser || isOnboardedUser) {
-                  localStorage.setItem('apex_logged_in', 'true');
-                  setIsLoggedIn(true);
-                  if (isOnboardedUser) {
-                    const savedName = localStorage.getItem('apex_onboarded_name') || 'Valued User';
-                    setSuccessMessage(`Welcome back, ${savedName}! Authenticated successfully.`);
-                  } else {
-                    // Success message disabled per user instruction
+            <div className="pt-2 select-none space-y-3">
+              <button
+                type="button"
+                disabled={loginIsLoading}
+                onClick={async () => {
+                  setLoginIsLoading(true);
+                  setLoginErrorMessage(null);
+                  try {
+                    const user = await signInWithGoogle();
+                    localStorage.setItem('apex_logged_in', 'true');
+                    localStorage.setItem('apex_onboarded_email', user.email || '');
+                    localStorage.setItem('apex_onboarded_name', user.displayName || 'Google User');
+                    setIsLoggedIn(true);
+                    setCurrentPage('dashboard');
+                  } catch (error) {
+                    setLoginErrorMessage('Google Sign-In failed or was cancelled.');
+                    console.error(error);
+                  } finally {
+                    setLoginIsLoading(false);
                   }
-                  setCurrentPage('dashboard');
-                } else {
-                  setLoginErrorMessage("Invalid email or password. Operator access rejected.");
-                }
-                setLoginIsLoading(false);
-              }, 800);
-            }} className="space-y-4">
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider select-none font-mono">Email Address</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="operator@example.com"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-slate-250 bg-white text-slate-900 rounded-xl text-xs focus:outline-none focus:border-emerald-500 transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex justify-between items-center select-none font-mono text-[10px]">
-                  <label className="block font-bold text-slate-500 uppercase tracking-wider">Password</label>
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPassword(prev => !prev)}
-                    className="text-emerald-600 hover:text-emerald-800 font-bold"
-                  >
-                    {showLoginPassword ? 'Hide' : 'Show'}
-                  </button>
+                }}
+                className="w-full py-4 border border-slate-200 bg-white hover:bg-slate-50 disabled:bg-slate-50 text-slate-700 font-bold rounded-full text-sm tracking-wide transition-all flex items-center justify-center gap-3 cursor-pointer shadow-sm"
+              >
+                <div className="flex items-center gap-0.5 font-bold font-mono text-[16px] select-none">
+                  <span className="text-blue-500 font-sans font-black">G</span>
+                  <span className="text-red-500 font-sans font-black">o</span>
+                  <span className="text-yellow-500 font-sans font-black">o</span>
+                  <span className="text-blue-500 font-sans font-black">g</span>
+                  <span className="text-green-500 font-sans font-black">l</span>
+                  <span className="text-red-500 font-sans font-black">e</span>
                 </div>
-                <input
-                  type={showLoginPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-slate-250 bg-white text-slate-900 rounded-xl text-xs focus:outline-none focus:border-emerald-500 transition-colors font-mono"
-                />
-              </div>
-
-              <div className="pt-2 select-none space-y-3">
-                <button
-                  type="submit"
-                  disabled={loginIsLoading}
-                  className="w-full py-3.5 bg-black hover:bg-slate-900 disabled:bg-slate-350 text-white font-black rounded-full text-xs uppercase tracking-widest transition-all shadow-md text-center flex items-center justify-center gap-2 cursor-pointer font-sans"
-                >
-                  {loginIsLoading ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin text-white" />
-                      <span>AUTHENTICATING SEC CODES...</span>
-                    </>
-                  ) : (
-                    <span>AUTHORIZED SIGN IN</span>
-                  )}
-                </button>
-
-                <div className="relative flex py-1 items-center">
-                  <div className="flex-grow border-t border-slate-200"></div>
-                  <span className="flex-shrink mx-4 text-slate-400 font-mono text-[9px] uppercase tracking-wider select-none">or continue with</span>
-                  <div className="flex-grow border-t border-slate-200"></div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={loginIsLoading}
-                  onClick={() => {
-                    setLoginIsLoading(true);
-                    setLoginErrorMessage(null);
-                    setTimeout(() => {
-                      localStorage.setItem('apex_logged_in', 'true');
-                      setIsLoggedIn(true);
-                      const googleUserEmail = "user.yieldmax@gmail.com";
-                      const googleUserName = "YieldMax FX Core Operator";
-                      localStorage.setItem('apex_onboarded_email', googleUserEmail);
-                      localStorage.setItem('apex_onboarded_name', googleUserName);
-                      localStorage.setItem('apex_onboarded_password', 'password111');
-                      
-                      setSuccessMessage(`Welcome back! Authenticated via Google Account [${googleUserEmail}] successfully.`);
-                      setCurrentPage('dashboard');
-                      setLoginIsLoading(false);
-                    }, 1200);
-                  }}
-                  className="w-full py-3 border border-slate-200 bg-white hover:bg-slate-50 disabled:bg-slate-50 text-slate-700 font-bold rounded-full text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer font-sans shadow-xs"
-                >
-                  <span className="flex items-center gap-0.5 font-bold font-mono text-[13px] mr-1 select-none">
-                    <span className="text-blue-500 font-sans font-black">G</span>
-                    <span className="text-red-500 font-sans font-black">o</span>
-                    <span className="text-yellow-500 font-sans font-black">o</span>
-                    <span className="text-blue-500 font-sans font-black">g</span>
-                    <span className="text-green-500 font-sans font-black">l</span>
-                    <span className="text-red-500 font-sans font-black">e</span>
-                  </span>
-                  <span>Sign in with Google</span>
-                </button>
-              </div>
-
-              <div className="bg-slate-50 rounded-2xl border border-slate-150 p-4 text-[11px] leading-normal text-slate-500 select-none">
-                <span className="font-extrabold text-slate-800 block mb-1">💡 Account Access Hints:</span>
-                <p className="font-light">
-                  • Use email: <strong className="font-bold text-slate-800 font-mono">demo@example.com</strong> and password: <strong className="font-bold text-slate-800 font-mono">password123</strong> to experience direct trade authorization.<br/>
-                  • Or sign up via the <strong className="text-blue-600 hover:underline cursor-pointer font-bold" onClick={() => { setCurrentPage('onboarding'); setOnboardingStep(1); }}>Onboarding setup</strong>, then enter those exact credentials!
-                </p>
-              </div>
-            </form>
+                <span>Sign in with Google</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {currentPage === 'dashboard' && (
-        <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800" id="dashboard-view-layout">
-          {/* ========================================================= */}
-          {/* COMPONENT 1: SECURE PROFESSIONAL GRAD DASHBOARD HEADER */}
-          {/* ========================================================= */}
-          <header className="sticky top-0 z-40 bg-[#0f172a] text-white px-3 md:px-8 py-4 flex items-center justify-between shadow-lg" id="sticky-header-pro">
-            {/* Left Hand: Corporate logo and mobile menu button */}
-            <div className="flex items-center gap-2 select-none">
-              {/* Responsive trigger button for mobile screens */}
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                className="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer border border-white/10 shrink-0"
-                id="dashboard-mobile-menu-btn"
-                title="Open Navigation Menu"
-              >
-                <Menu className="h-4.5 w-4.5" />
-              </button>
+        <div className="h-screen w-screen bg-slate-50 flex overflow-hidden font-sans text-slate-800" id="dashboard-view-layout">
+          {/* Desktop persistent sidebar panel - Fixed on the Left spanning full viewport height! */}
+          <div className="hidden lg:block shrink-0 h-screen select-none">
+            <DashboardSidebar 
+              complianceStatus={act.compliance_status}
+              onLogout={handleLogout}
+            />
+          </div>
 
-              <div className="h-9 w-9 rounded-xl bg-slate-950 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0 select-none relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/20 to-transparent" />
-                <svg className="h-5.5 w-5.5 text-emerald-400 relative z-10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M16 3L28 10V22L16 29L4 22V10L16 3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M16 8V24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  <path d="M11 13H21" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  <path d="M8 18H24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                </svg>
-              </div>
-              <div>
-                <span className="font-sans font-black text-xs sm:text-sm tracking-tight block uppercase text-white leading-none">
-                  YieldMax <span className="text-emerald-400 font-light font-sans">FX</span>
-                </span>
-                <span className="text-[8px] sm:text-[9px] font-mono tracking-widest text-emerald-400 opacity-90 font-medium uppercase mt-1 block leading-none">
-                  High-Yield Stocks & FX Platform
-                </span>
-              </div>
-            </div>
-
-            {/* Right Hand: Actionable profile & Logout */}
-            <div className="flex items-center gap-4 select-none">
-              <div className="text-right hidden sm:block">
-                <span className="block text-[10px] text-emerald-300 font-bold uppercase tracking-wider font-mono">Net Portfolio Value</span>
-                <strong className="block text-sm font-mono font-black text-white">
-                  ${currentPortfolioTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </strong>
-              </div>
-
-              <div className="h-8 w-px bg-emerald-800 hidden sm:block" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  localStorage.removeItem('apex_logged_in');
-                  setCurrentPage('landing');
-                  window.location.reload();
-                }}
-                className="px-3.5 py-1.5 rounded-lg border border-emerald-600 bg-emerald-950/30 hover:bg-emerald-950/50 text-white font-extrabold text-xs tracking-wide transition-all cursor-pointer flex items-center gap-1.5"
-                id="portal-logout-badge"
-              >
-                <span>Logout</span>
-              </button>
-            </div>
-          </header>
-
-          <AnimatePresence>
-            {(errorMessage || successMessage) && (
-              <div className="max-w-7xl w-full mx-auto px-4 md:px-8 pt-4 shrink-0 transition-all">
-                {errorMessage && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="bg-rose-50 border-l-4 border-[#A81C24] p-4 rounded-r-xl flex items-start justify-between gap-3 text-xs text-rose-800 shadow-sm"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <AlertCircle className="h-4.5 w-4.5 text-[#A81C24] shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="font-bold">Compliance/Rules Block:</strong> {errorMessage}
-                      </div>
-                    </div>
-                    <button onClick={() => setErrorMessage(null)} className="text-rose-500 hover:text-rose-700 font-bold p-0.5">&times;</button>
-                  </motion.div>
-                )}
-                {successMessage && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="bg-emerald-50 border-l-4 border-emerald-600 p-4 rounded-r-xl flex items-start justify-between gap-3 text-xs text-emerald-800 shadow-sm"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <CheckCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="font-bold">Transaction Confirmed:</strong> {successMessage}
-                      </div>
-                    </div>
-                    <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 font-bold p-0.5">&times;</button>
-                  </motion.div>
-                )}
-              </div>
-            )}
-          </AnimatePresence>
-
-          {/* Mobile slide-out drawer portal for Navigation Console */}
-          <AnimatePresence>
-            {isMobileSidebarOpen && (
-              <>
-                {/* Backdrop Overlay */}
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 0.5 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => setIsMobileSidebarOpen(false)}
-                  className="fixed inset-0 bg-black z-50 lg:hidden cursor-pointer"
-                  id="mobile-sidebar-backdrop"
-                />
-
-                {/* Left hand Drawer Panel */}
-                <motion.aside
-                  initial={{ x: '-100%' }}
-                  animate={{ x: 0 }}
-                  exit={{ x: '-100%' }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-                  className="fixed inset-y-0 left-0 w-72 bg-slate-50 border-r border-slate-200 shadow-2xl z-55 p-5 flex flex-col gap-4 lg:hidden select-none outline-none"
-                  id="mobile-sidebar-drawer"
+          {/* Right Hand: Header & main page content scrollable on the right */}
+          <div className="flex-1 flex flex-col h-screen overflow-hidden">
+            {/* ========================================================= */}
+            {/* COMPONENT 1: SECURE PROFESSIONAL GRAD DASHBOARD HEADER */}
+            {/* ========================================================= */}
+            <header className="bg-[#A81C24] text-white px-3 md:px-8 py-4 flex items-center justify-between shadow-lg shrink-0 select-none" id="sticky-header-pro">
+              {/* Left Hand: Corporate logo and mobile menu button */}
+              <div className="flex items-center gap-2">
+                {/* Responsive trigger button for mobile screens */}
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSidebarOpen(true)}
+                  className="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer border border-white/10 shrink-0"
+                  id="dashboard-mobile-menu-btn"
+                  title="Open Navigation Menu"
                 >
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-                    <div className="flex items-center gap-2 select-none">
-                      <div className="h-8 w-8 rounded-lg bg-slate-950 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0 select-none relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/15 to-transparent" />
-                        <svg className="h-5 w-5 text-emerald-500 relative z-10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M16 3L28 10V22L16 29L4 22V10L16 3Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-                          <path d="M16 8V24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                          <path d="M11 13H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                          <path d="M8 18H24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                        </svg>
-                      </div>
-                      <div className="text-left">
-                        <span className="font-sans font-black text-xs tracking-tight block uppercase text-slate-900">
-                          YieldMax <span className="text-emerald-600 font-bold font-sans">FX</span>
-                        </span>
-                        <span className="text-[8px] font-mono tracking-widest text-slate-400 font-medium uppercase mt-0.5 block">
-                          Secure Session
-                        </span>
-                      </div>
+                  <Menu className="h-4.5 w-4.5" />
+                </button>
+
+                <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#A81C24] to-red-900 border border-red-500/40 flex items-center justify-center shadow-inner shrink-0 relative overflow-hidden">
+                  <div className="absolute inset-0 bg-black/10" />
+                  <span className="font-serif italic font-black text-white text-xl relative z-10 drop-shadow-md pr-0.5">Y</span>
+                </div>
+                <div>
+                  <span className="font-sans font-black text-xs sm:text-sm tracking-tight block uppercase text-white leading-none">
+                    YieldMax <span className="text-red-300 font-light font-sans">FX</span>
+                  </span>
+                  <span className="text-[8px] sm:text-[9px] font-mono tracking-widest text-red-200 opacity-90 font-medium uppercase mt-1 block leading-none">
+                    High-Yield Stocks & FX Platform
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Hand: Actionable profile & Logout */}
+              <div className="flex items-center gap-4">
+                <div className="text-right hidden sm:block">
+                  <span className="block text-[10px] text-red-200 font-bold uppercase tracking-wider font-mono">Net Portfolio Value</span>
+                  <strong className="block text-sm font-mono font-black text-white">
+                    ${currentPortfolioTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </strong>
+                </div>
+
+                <div className="h-8 w-px bg-red-800 hidden sm:block" />
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3.5 py-1.5 rounded-lg border border-red-800 bg-red-950/30 hover:bg-red-950/50 text-white font-extrabold text-xs tracking-wide transition-all cursor-pointer flex items-center gap-1.5"
+                  id="portal-logout-badge"
+                >
+                  <span>Logout</span>
+                </button>
+              </div>
+            </header>
+
+            {/* Scrollable Container on the Right panel */}
+            <div className="flex-1 overflow-y-auto w-full flex flex-col justify-between" id="dashboard-right-scrollable">
+              <div className="w-full">
+                <AnimatePresence>
+                  {(errorMessage || successMessage) && (
+                    <div className="max-w-5xl w-full mx-auto px-4 md:px-8 pt-4 shrink-0 transition-all">
+                      {errorMessage && (
+                        <motion.div 
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          className="bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-xl flex items-start justify-between gap-3 text-xs text-rose-800 shadow-sm"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <AlertCircle className="h-4.5 w-4.5 text-rose-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="font-bold">Compliance/Rules Block:</strong> {errorMessage}
+                            </div>
+                          </div>
+                          <button onClick={() => setErrorMessage(null)} className="text-rose-500 hover:text-rose-700 font-bold p-0.5">&times;</button>
+                        </motion.div>
+                      )}
+                      {successMessage && (
+                        <motion.div 
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          className="bg-emerald-50 border-l-4 border-emerald-600 p-4 rounded-r-xl flex items-start justify-between gap-3 text-xs text-emerald-800 shadow-sm"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <CheckCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="font-bold">Transaction Confirmed:</strong> {successMessage}
+                            </div>
+                          </div>
+                          <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 font-bold p-0.5">&times;</button>
+                        </motion.div>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsMobileSidebarOpen(false)}
-                      className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 transition-colors cursor-pointer"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                  )}
+                </AnimatePresence>
 
-                  <div className="flex-1 overflow-y-auto pt-2">
-                    <DashboardSidebar
-                      sidebarActiveTab={sidebarActiveTab}
-                      setSidebarActiveTab={(tab) => {
-                        setSidebarActiveTab(tab);
-                        setIsMobileSidebarOpen(false); // Close upon selecting the view!
-                      }}
-                      complianceStatus={act.compliance_status}
-                    />
-                  </div>
+                {/* Mobile slide-out drawer portal for Navigation Console */}
+                <AnimatePresence>
+                  {isMobileSidebarOpen && (
+                    <>
+                      {/* Backdrop Overlay */}
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 0.5 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => setIsMobileSidebarOpen(false)}
+                        className="fixed inset-0 bg-black z-50 lg:hidden cursor-pointer"
+                        id="mobile-sidebar-backdrop"
+                      />
 
-                  <div className="pt-4 border-t border-slate-200 text-center text-[9px] font-mono text-slate-400 select-none">
-                    <p className="font-bold text-emerald-700">YIELDMAX FX PLATFORM</p>
-                    <p className="mt-0.5">Secure Live Environment</p>
-                  </div>
-                </motion.aside>
-              </>
-            )}
-          </AnimatePresence>
+                      {/* Left hand Drawer Panel */}
+                      <motion.aside
+                        initial={{ x: '-100%' }}
+                        animate={{ x: 0 }}
+                        exit={{ x: '-100%' }}
+                        transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                        className="fixed inset-y-0 left-0 w-72 bg-slate-50 border-r border-slate-200 shadow-2xl z-55 p-5 flex flex-col gap-4 lg:hidden select-none outline-none"
+                        id="mobile-sidebar-drawer"
+                      >
+                        <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+                          <div className="flex items-center gap-2 select-none">
+                            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#A81C24] to-red-900 border border-red-500/40 flex items-center justify-center shadow-inner shrink-0 select-none relative overflow-hidden">
+                              <div className="absolute inset-0 bg-black/10" />
+                              <span className="font-serif italic font-black text-white text-lg relative z-10 drop-shadow-md pr-0.5">Y</span>
+                            </div>
+                            <div className="text-left">
+                              <span className="font-sans font-black text-xs tracking-tight block uppercase text-slate-900">
+                                YieldMax <span className="text-emerald-600 font-bold font-sans">FX</span>
+                              </span>
+                              <span className="text-[8px] font-mono tracking-widest text-slate-400 font-medium uppercase mt-0.5 block">
+                                Secure Session
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setIsMobileSidebarOpen(false)}
+                            className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 transition-colors cursor-pointer"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
 
-          {/* ========================================================= */}
-          {/* INTERACTIVE WORKSPACE */}
-          {/* ========================================================= */}
-          <div className="max-w-7xl w-full mx-auto px-4 md:px-8 py-6 flex-1 flex flex-col lg:flex-row gap-6 items-start">
-            {/* Desktop persistent sidebar panel */}
-            <div className="hidden lg:block shrink-0">
-              <DashboardSidebar 
-                sidebarActiveTab={sidebarActiveTab}
-                setSidebarActiveTab={setSidebarActiveTab}
-                complianceStatus={act.compliance_status}
-              />
-            </div>
+                        <div className="flex-1 overflow-y-auto pt-2">
+                          <DashboardSidebar
+                            complianceStatus={act.compliance_status}
+                            onLogout={handleLogout}
+                          />
+                        </div>
+                      </motion.aside>
+                    </>
+                  )}
+                </AnimatePresence>
 
-            <div className="flex-1 w-full min-w-0">
-              <DashboardContent 
-                sidebarActiveTab={sidebarActiveTab}
+                {/* INTERACTIVE WORKSPACE */}
+                <div className="max-w-5xl w-full mx-auto px-4 md:px-8 py-6">
+                  <DashboardContent 
+                    sidebarActiveTab={sidebarActiveTab}
                 setSidebarActiveTab={setSidebarActiveTab}
                 tslaPrice={tslaPrice}
                 portfolio={portfolio}
@@ -2357,13 +2294,14 @@ export default function App() {
               />
             </div>
           </div>
-
-          {/* Secure disclaimer compliance footer */}
-          <footer className="py-4 bg-slate-100 border-t border-slate-200 text-center text-[10px] tracking-wide select-none shrink-0 font-mono text-slate-400">
-            <p className="mt-0.5">YieldMax FX &bull; Client Portfolio Hub</p>
-          </footer>
         </div>
-      )}
+        {/* Secure disclaimer compliance footer */}
+        <footer className="py-4 bg-slate-100 border-t border-slate-200 text-center text-[10px] tracking-wide select-none shrink-0 font-mono text-slate-400">
+          <p className="mt-0.5">YieldMax FX &bull; Client Portfolio Hub</p>
+        </footer>
+      </div>
+    </div>
+  )}
 
       {/* ========================================================= */}
       {/* MODAL 1: PLAID CONNECTING BRIDGE SIMULATOR MODAL */}
@@ -2386,7 +2324,7 @@ export default function App() {
                   <X className="h-4 w-4" />
                 </button>
                 <div className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1">PLAID SECURED CONNECTION</div>
-                <h3 className="text-2xl font-black tracking-tight text-white leading-tight">Link your banking account</h3>
+                <h3 className="text-2xl font-black tracking-tight text-white leading-tight">Link Bank</h3>
                 <p className="text-[11px] text-slate-300 font-light mt-1">Instant buy power setup in under 15 seconds.</p>
               </div>
 
@@ -2443,7 +2381,7 @@ export default function App() {
                   <div className="py-8 flex flex-col items-center justify-center text-center space-y-4 select-none">
                     <RefreshCw className="h-8 w-8 text-[#A81C24] animate-spin" />
                     <div>
-                      <h4 className="text-slate-800 font-extrabold text-sm">Authenticating Credential Locks...</h4>
+                      <h4 className="text-slate-800 font-extrabold text-sm">Authenticating...</h4>
                       <p className="text-[11px] text-slate-400 mt-1 font-mono">Securing handshake via token bridge with {plaidSelectedBank}</p>
                     </div>
                   </div>
@@ -2455,7 +2393,7 @@ export default function App() {
                       <Check className="h-6 w-6 stroke-[3]" />
                     </div>
                     <div>
-                      <h4 className="text-emerald-900 font-black text-base">Handshake Established!</h4>
+                      <h4 className="text-emerald-900 font-black text-base">Success!</h4>
                       <p className="text-[11px] text-slate-500 mt-1 font-light">Successfully synchronized banking data with Clearing sandbox.</p>
                     </div>
                   </div>
@@ -2487,8 +2425,8 @@ export default function App() {
                 >
                   <X className="h-4 w-4" />
                 </button>
-                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Apex Clearing Security Gate</div>
-                <h3 className="text-lg font-extrabold text-white leading-tight">Review Market Order</h3>
+                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Security Gate</div>
+                <h3 className="text-lg font-extrabold text-white leading-tight">Review Order</h3>
               </div>
 
               {/* Order breakdown */}
@@ -2530,7 +2468,7 @@ export default function App() {
                   onClick={activeExecuteTab === 'BUY' ? executeBuyOrder : executeSellOrder}
                   className="w-full py-3 bg-[#A81C24] hover:bg-[#8f151c] text-white font-extrabold rounded-full text-xs uppercase tracking-widest transition-colors shadow-md cursor-pointer"
                 >
-                  Execute Order Immediately
+                  Confirm Order
                 </button>
               </div>
             </motion.div>
@@ -2557,8 +2495,8 @@ export default function App() {
                 >
                   <X className="h-4 w-4" />
                 </button>
-                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Secured ACH Draft Authorization</div>
-                <h3 className="text-lg font-extrabold text-white leading-tight">Authorize ACH Inbound Pull</h3>
+                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Funding</div>
+                <h3 className="text-lg font-extrabold text-white leading-tight">Confirm Deposit</h3>
               </div>
 
               <div className="p-5 space-y-4">
@@ -2589,7 +2527,7 @@ export default function App() {
                   onClick={handleBankingDeposit}
                   className="w-full py-3 bg-slate-950 hover:bg-black text-white font-extrabold rounded-full text-xs uppercase tracking-widest transition-colors shadow-md cursor-pointer"
                 >
-                  Authorize ACH Pull Online
+                  Confirm Deposit
                 </button>
               </div>
             </motion.div>
@@ -2616,8 +2554,8 @@ export default function App() {
                 >
                   <X className="h-4 w-4" />
                 </button>
-                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Outbound ACH Push Gate</div>
-                <h3 className="text-lg font-extrabold text-white leading-tight">Request Cash Redraw Payout</h3>
+                <div className="text-[10px] uppercase font-bold text-red-100 tracking-wider">Withdrawal</div>
+                <h3 className="text-lg font-extrabold text-white leading-tight">Confirm Withdrawal</h3>
               </div>
 
               <div className="p-5 space-y-4">
@@ -2648,7 +2586,7 @@ export default function App() {
                   onClick={handleBankingWithdrawal}
                   className="w-full py-3 bg-slate-950 hover:bg-black text-white font-extrabold rounded-full text-xs uppercase tracking-widest transition-colors shadow-md cursor-pointer"
                 >
-                  Authorize Cash Redraw Outbound
+                  Confirm Withdrawal
                 </button>
               </div>
             </motion.div>

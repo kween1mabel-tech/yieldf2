@@ -1,64 +1,76 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { 
   Activity, 
   CreditCard,
   DollarSign,
   MessageSquare,
-  Sliders
+  Sliders,
+  LogOut,
+  UserCheck,
+  ShieldCheck,
+  Menu,
+  X
 } from 'lucide-react';
 
 interface SidebarProps {
-  sidebarActiveTab: string;
-  setSidebarActiveTab: (tab: any) => void;
-  complianceStatus: string;
+  complianceStatus?: string;
+  onLogout?: () => void;
 }
 
 export default function DashboardSidebar({ 
-  sidebarActiveTab, 
-  setSidebarActiveTab, 
-  complianceStatus 
+  complianceStatus = 'APPROVED',
+  onLogout
 }: SidebarProps) {
+  useEffect(() => {
+    // No-op
+  }, []);
+
   const tabs = [
-    { id: 'portfolio', label: 'Portfolio Overview', icon: Activity, desc: 'Equity & Live Trading' },
-    { id: 'funding', label: 'Funding Desk', icon: DollarSign, desc: 'Deposit & Withdraw Cash' },
-    { id: 'wallet', label: 'Add Wallet', icon: CreditCard, desc: 'Secure Wallet Manager' },
-    { id: 'chat', label: 'Support Desk', icon: MessageSquare, desc: 'Direct Operator Chat' },
-    { id: 'settings', label: 'Access Settings', icon: Sliders, desc: 'Gate Control Overrides' }
+    { id: 'portfolio', label: 'Portfolio Overview', path: '/dashboard', icon: Activity },
+    { id: 'funding', label: 'Funding Desk', path: '/dashboard/funding', icon: DollarSign },
+    { id: 'wallet', label: 'Wallet Manager', path: '/dashboard/wallet', icon: CreditCard },
+    { id: 'chat', label: 'Support Chat', path: '/dashboard/chat', icon: MessageSquare },
+    { id: 'settings', label: 'Access Settings', path: '/dashboard/settings', icon: Sliders }
   ];
 
   return (
-    <aside className="w-full lg:w-64 shrink-0 flex flex-col gap-4">
-      {/* Left Tab List */}
-      <div className="bg-white rounded-2xl border border-slate-205 p-2 shadow-xs flex flex-col gap-1 select-none font-sans">
-        <div className="px-3 py-2 border-b border-slate-100 mb-1">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-            Navigation Console
-          </span>
-        </div>
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = sidebarActiveTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setSidebarActiveTab(tab.id)}
-              className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-[12px] font-extrabold text-left transition-all duration-150 cursor-pointer relative ${
-                isActive
-                  ? 'bg-[#A81C24] text-white shadow-md shadow-rose-900/10'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className={`h-4.5 w-4.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-              <div className="flex-1 min-w-0">
-                <span className="block truncate leading-none">{tab.label}</span>
-                <span className={`block text-[8.5px] font-medium leading-none mt-1.5 ${isActive ? 'text-rose-200' : 'text-slate-400'}`}>
-                  {tab.desc}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+    <aside className="w-full lg:w-68 h-full border-r border-slate-200 bg-white text-slate-800 flex flex-col justify-between shrink-0 font-sans z-30 shadow-xl overflow-hidden">
+      {/* Top Section */}
+      <div className="flex flex-col flex-1 w-full">
+        {/* Navigation list */}
+        <nav className="p-4 flex-1 flex flex-col gap-1.5 pt-6 relative">
+          <div className="px-3 mb-2">
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-slate-500 block">
+              MAIN SYSTEM MENU
+            </span>
+          </div>
+
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.id}
+                to={tab.path}
+                end={tab.path === '/dashboard'}
+                className={({ isActive }) =>
+                  `w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[12px] font-bold text-left transition-all duration-150 relative ${
+                    isActive
+                      ? 'bg-[#A81C24] text-white shadow-md shadow-red-950/20'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`h-4.5 w-4.5 shrink-0 transition-colors ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <span className="truncate leading-none">{tab.label}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
       </div>
     </aside>
   );
